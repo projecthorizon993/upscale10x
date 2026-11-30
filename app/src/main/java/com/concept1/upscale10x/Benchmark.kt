@@ -56,9 +56,11 @@ suspend fun runBenchmark(
                 val ms = SystemClock.elapsedRealtime() - t0
                 ImageUtils.saveToPictures(ctx, out, "${model.id}__${b.id}__${target}x")
                 val r = BenchResult(model.id, b.id, true, ms, out.width, out.height, null)
+                Logger.i("bench", "OK ${model.id} / ${b.id} ${ms}ms ${out.width}x${outH}")
                 results += r
                 onResult(r)
             } catch (e: Throwable) {
+                Logger.e("bench", "FAIL ${model.id} / ${b.id}", e)
                 val r = BenchResult(
                     model.id, b.id, false,
                     SystemClock.elapsedRealtime() - t0, 0, 0,

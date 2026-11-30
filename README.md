@@ -92,3 +92,24 @@ add a signing config to publish.
 
 Every successful run is saved to **Pictures/Upscale10x/\<model\>__\<backend\>__\<target\>x.jpg**,
 and the UI shows a per-combination table (ms, output size, errors).
+
+## Logs / bug tracking
+
+`Logger.kt` mirrors everything to **logcat** and appends to a persistent file:
+
+```
+/data/data/com.concept1.upscale10x/files/logs/upscale10x.log   (adb pull ...)
+```
+
+- every benchmark result: `OK/FAIL <model> / <backend> <ms>ms WxH` (+ stack trace on failure)
+- every TFLite interpreter creation: model shapes, detected scale, backend, norm
+- **uncaught exceptions** are captured by a default exception handler into the same file
+- in-app **Save log** button copies the log to `Documents/Upscale10x/upscale10x-log.txt`
+
+## About APK/model size
+
+The ~50 MB APK is **not** models — it's the TFLite native runtime (~35–40 MB incl. the GPU
+delegate) + CameraX + Compose. Models are **not bundled**; they download on demand.
+Typical TFLite SR model sizes: ESRGAN/Real-ESRGAN x4 fp32 ≈ **65–70 MB** (fp16 ≈ 33 MB,
+int8 ≈ 17 MB), EDSR x4 ≈ 170 MB fp32, while tiny nets like SRCNN/ESPCN are **< 1 MB**.
+Use `tools/fetch_models.py --mode qai-hub` to compile fp16/int8 variants for your device.

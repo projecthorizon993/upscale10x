@@ -144,6 +144,25 @@ object ImageUtils {
         return bmp
     }
 
+    /** Save a text file (e.g. the log) to Documents/Upscale10x via MediaStore. */
+    fun saveText(ctx: Context, text: String, name: String): Uri? {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val cv = ContentValues().apply {
+                put(MediaStore.Files.FileColumns.DISPLAY_NAME, name)
+                put(MediaStore.Files.FileColumns.MIME_TYPE, "text/plain")
+                put(MediaStore.Files.FileColumns.RELATIVE_PATH, "Documents/Upscale10x")
+                put(MediaStore.Files.FileColumns.IS_PENDING, 1)
+            }
+            val uri = ctx.contentResolver.insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), cv) ?: return null
+            ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+            cv.clear()
+            cv.put(MediaStore.Files.FileColumns.IS_PENDING, 0)
+            ctx.contentResolver.update(uri, cv, null, null)
+            return uri
+        }
+        return null
+    }
+
     fun saveToPictures(ctx: Context, bmp: Bitmap, baseName: String): Uri? {
         val name = baseName + ".jpg"
         return if (Build.VERSION.SDK_INT >= 29) {

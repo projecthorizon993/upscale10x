@@ -39,6 +39,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Logger.init(this)
+        Logger.i(Logger.APP_TAG, "onCreate ${SoC.describe()}")
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) { MainScreen() }
@@ -64,6 +66,12 @@ fun MainScreen() {
     val logs = remember { mutableStateListOf<String>() }
     val scope = rememberCoroutineScope()
 
+    // UI list + persistent file/logcat log
+    fun uiLog(msg: String) {
+        uiLog(msg)
+        Logger.i("ui", msg)
+    }
+
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(16)
     ) { uris: List<Uri> ->
@@ -76,11 +84,11 @@ fun MainScreen() {
                 }
                 if (bmps.isNotEmpty()) {
                     if (bmps.size > 1) {
-                        logs.add("fusing ${bmps.size} burst frames (align + trimmed mean)...")
+                        uiLog("fusing ${bmps.size} burst frames (align + trimmed mean)...")
                         val fused = withContext(Dispatchers.IO) { FrameFusion.fuse(bmps) }
                         src = fused
                         srcName = "fused ${bmps.size} frames -> ${fused.width}x${fused.height} (noise ~sigma/sqrt(N))"
-                        logs.add("fused: ${fused.width}x${fused.height}")
+                        uiLog("fused: ${fused.width}x${fused.height}")
                     } else {
                         src = bmps[0]
                         srcName = "picked 1 photo (${bmps[0].width}x${bmps[0].height})"
@@ -98,7 +106,7 @@ fun MainScreen() {
             onCaptured = { bmp ->
                 src = bmp
                 srcName = "camera ${bmp.width}x${bmp.height}"
-                logs.add("captured ${bmp.width}x${bmp.height} from selected lens")
+                uiLog("captured ${bmp.width}x${bmp.height} from selected lens")
                 showCamera = false
             },
             onClose = { showCamera = false }
@@ -155,11 +163,11 @@ fun MainScreen() {
             Button(enabled = !downloading, onClick = {
                 scope.launch {
                     downloading = true
-                    logs.add("downloading models...")
+                    uiLog("downloading models...")
                     for (m in ModelStore.discovered(ctx)) {
                         if (m.builtIn == null && !ModelStore.isReady(ctx, m)) {
                             val f = ModelStore.ensure(ctx, m)
-                            logs.add(if (f != null) "got ${m.id}" else "skip ${m.id} (no url)")
+                            uiLog(if (f != null) "got ${m.id}" else "skip ${m.id} (no url)")
                         }
                     }
                     downloading = false
@@ -170,18 +178,33 @@ fun MainScreen() {
                 scope.launch {
                     running = true
                     results.clear()
-                    logs.add("running ${ModelStore.discovered(ctx).size} models × ${backends.size} backends @ ×$target ...")
+                    uiLog("running ${ModelStore.discovered(ctx).size} models × ${backends.size} backends @ ×$target ...")
                     val s = src ?: ImageUtils.testBitmap(256)
-                    runBenchmark(ctx, s, target, profile) { r ->
-                        logs.add(
-                            (if (r.ok) "OK  " else "FAIL") + " ${r.modelId} / ${r.backendId} " +
-                                (if (r.ok) "${r.ms} ms -> ${r.outW}x${r.outH}" else r.error)
-                        )
+                    try {
+                        runBenchmark(ctx, s, target, profile) { r ->
+                            uiLog(
+                                (if (r.ok) "OK  " else "FAIL") + " ${r.modelId} / ${r.backendId} " +
+                                    (if (r.ok) "${r.ms} ms -> ${r.outW}x${r.outH}" else r.error)
+                            )
+                        }
+                    } catch (e: Throwable) {
+                        Logger.e(Logger.APP_TAG, "benchmark crashed", e)
+                        uiLog("benchmark crashed: ${e.message}")
                     }
                     running = false
-                    logs.add("done. results saved to Pictures/Upscale10x")
+                    uiLog("done. results saved to Pictures/Upscale10x")
                 }
             }) { Text(if (running) "Running…" else "Run all models × backends") }
+
+            Button(onClick = {
+                scope.launch {
+                    val f = Logger.logFile(ctx)
+                    val uri = withContext(Dispatchers.IO) {
+                        ImageUtils.saveText(ctx, f.readText(), "upscale10x-log.txt")
+                    }
+                    uiLog(if (uri != null) "log saved: $uri" else "log save failed (file: ${f.absolutePath})")
+                }
+            }) { Text("Save log") }
         }
         Spacer(Modifier.height(8.dp))
 

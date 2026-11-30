@@ -37,6 +37,7 @@ class TfliteRunner(
         } else {
             model.scale
         }
+        Logger.i("tflite", "model=${model.id} backend=${backend.id} in=$inShape out=$outShape tile=$tileIn scale=$scale norm=${model.norm}")
     }
 
     override fun close() = interpreter.close()
