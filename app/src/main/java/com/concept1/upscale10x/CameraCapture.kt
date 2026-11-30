@@ -54,16 +54,26 @@ data class LensInfo(val cameraId: String, val label: String, val zoom: Float)
 /** Enumerate back lenses via CameraManager: zoom = focalLength / mainFocalLength. */
 fun enumerateBackLenses(ctx: Context): List<LensInfo> {
     val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-    val backs = cm.cameraIdList.mapNotNull { id ->
+    val backs = ArrayList<Pair<String, List<Float>>>()
+    for (id in cm.cameraIdList) {
         val ch = cm.getCameraCharacteristics(id)
         if (ch.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK) {
-            val focals = ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.toList()
-            id to (focals ?: emptyList())
-        } else null
+            val focals: List<Float> =
+                ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.toList()
+                    ?: emptyList<Float>()
+            backs.add(Pair(id, focals))
+        }
     }
     if (backs.isEmpty()) return emptyList()
-    val mainFocal = backs.minOf { (_, f) -> f.minOrNull() ?: Float.MAX_VALUE }
-    return backs.map { (id, focals) ->
+    var mainFocal = Float.MAX_VALUE
+    for (entry in backs) {
+        val m = entry.second.minOrNull()
+        if (m != null && m < mainFocal) mainFocal = m
+    }
+    if (mainFocal == Float.MAX_VALUE) mainFocal = 1f
+    return backs.map { entry ->
+        val id = entry.first
+        val focals = entry.second
         val f = focals.minOrNull() ?: mainFocal
         val z = if (mainFocal > 0) f / mainFocal else 1f
         LensInfo(id, formatZoom(z), z)
