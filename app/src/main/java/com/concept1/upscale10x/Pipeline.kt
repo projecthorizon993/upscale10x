@@ -29,7 +29,8 @@ object Pipeline {
     fun planFor(scale: Int, target: Double, maxChainScale: Double = 16.0): List<Step> {
         if (scale.toDouble() >= target) return listOf(ModelStep) // one SR pass overshoots, then resize down
         val full = floor(ln(target) / ln(scale.toDouble())).toInt().coerceAtLeast(1)
-        val steps = MutableList(full) { ModelStep }
+        val steps = mutableListOf<Step>()
+        repeat(full) { steps.add(ModelStep) }
         val produced = scale.toDouble().pow(full)
         val rem = target / produced
         if (rem > 1.0001) {

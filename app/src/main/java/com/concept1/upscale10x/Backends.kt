@@ -2,7 +2,6 @@ package com.concept1.upscale10x
 
 import org.tensorflow.lite.Delegate
 import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.gpu.GpuDelegate
 import org.tensorflow.lite.nnapi.NnApiDelegate
 
 enum class BackendKind { NPU, GPU, CPU }
@@ -57,11 +56,41 @@ object Backends {
             "Mali/Xclipse GPU delegate (OpenGL)" else "Adreno GPU delegate (OpenGL/Vulkan)",
         kind = BackendKind.GPU
     ) { opts, p ->
-        val o = GpuDelegate.Options()
-        o.setPrecisionLossAllowed(p.gpuAllowFp16) // fp16 on Xclipse 940/Adreno; fp32 on Mali-G78
-        o.setInferencePreference(GpuDelegate.Options.INFERENCE_PREFERENCE_FAST_SINGLE_ANSWER)
-        opts.addDelegate(GpuDelegate(o))
+        makeGpuDelegate(p.gpuAllowFp16)?.let { opts.addDelegate(it) }
         opts.setNumThreads(p.cpuThreads)
+    }
+
+    /**
+     * GpuDelegate is created fully reflectively: in TFLite 2.16 its Options supertype
+     * (GpuDelegateFactory.Options) is not on the compile classpath of tensorflow-lite-gpu,
+     * so referencing the classes directly fails to compile. Reflection sidesteps that.
+     * allowFp16=true -> fp16 inference on Xclipse 940 / Adreno; false -> fp32 on Mali-G78.
+     */
+    private fun makeGpuDelegate(allowFp16: Boolean): Delegate? {
+        return try {
+            val cls = Class.forName("org.tensorflow.lite.gpu.GpuDelegate")
+            val optsCls = Class.forName("org.tensorflow.lite.gpu.GpuDelegate\$Options")
+            val opts = optsCls.getDeclaredConstructor().newInstance()
+            if (allowFp16) {
+                try {
+                    optsCls.getMethod("setPrecisionLossAllowed", Boolean::class.javaPrimitiveType)
+                        .invoke(opts, true)
+                } catch (_: Throwable) {
+                }
+            }
+            try {
+                val pref = optsCls.getField("INFERENCE_PREFERENCE_FAST_SINGLE_ANSWER").getInt(null)
+                optsCls.getMethod("setInferencePreference", Int::class.javaPrimitiveType).invoke(opts, pref)
+            } catch (_: Throwable) {
+            }
+            cls.getConstructor(optsCls).newInstance(opts) as Delegate
+        } catch (e: Throwable) {
+            try {
+                Class.forName("org.tensorflow.lite.gpu.GpuDelegate").getConstructor().newInstance() as Delegate
+            } catch (_: Throwable) {
+                null
+            }
+        }
     }
 
     private fun cpu(): Backend = Backend(
