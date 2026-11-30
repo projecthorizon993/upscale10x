@@ -9,6 +9,11 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
 
     <!-- GPU (Adreno / Mali) path for the Lanczos shader upscaler -->
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />

@@ -76,6 +76,13 @@ dependencies {
     implementation("org.tensorflow:tensorflow-lite-gpu:2.16.1")
     implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
 
+    // CameraX — shoot directly from a chosen lens (0.6x / 1x / 3x / 5x ...)
+    val cameraX = "1.4.1"
+    implementation("androidx.camera:camera-core:$cameraX")
+    implementation("androidx.camera:camera-camera2:$cameraX")
+    implementation("androidx.camera:camera-lifecycle:$cameraX")
+    implementation("androidx.camera:camera-view:$cameraX")
+
     // Optional compile-time QNN delegate (needs QNN SDK maven repo in settings.gradle.kts):
     // implementation("com.qualcomm.qti:qnn-tflite-delegate:2.30.0")
 

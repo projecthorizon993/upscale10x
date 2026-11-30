@@ -46,6 +46,14 @@ then `adb push <file>.tflite /data/data/com.concept1.upscale10x/files/models/` �
 Samsung's 3x–10x range is bridged by sensor crop + AI. This app replicates that post-capture:
 pick **"Mode: 3x tele → 10x (×3.33)"** and a 3x telephoto photo is upscaled by 10/3.
 
+## Shooting from a chosen lens (Samsung multi-camera)
+
+The **Camera** button opens a CameraX view. The app enumerates all **back lenses** via
+`CameraManager` and labels each by focal length relative to the main lens — on a Galaxy
+you'll see chips like `0.6x / 1x / 3x / 5x` (S24 Ultra: also `10x` if a second periscope
+exists). Pick a chip, capture, and the frame goes straight into the ×10 / ×3.33 pipeline.
+So: shoot the **3x telephoto**, then use **Mode: 3x tele → 10x** on it.
+
 ## Multi-frame fusion (better upscale from burst shots)
 
 **Pick photo(s)** accepts multiple images. If you select several burst shots of the same

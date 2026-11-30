@@ -57,6 +57,8 @@ fun MainScreen() {
     var mode10x by remember { mutableStateOf(true) } // true = 10x, false = 3x telephoto -> 10x
     var running by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
+    var showCamera by remember { mutableStateOf(false) }
+    val lenses = remember { enumerateBackLenses(ctx) }
     val results = remember { mutableStateListOf<BenchResult>() }
     val logs = remember { mutableStateListOf<String>() }
     val scope = rememberCoroutineScope()
@@ -88,6 +90,20 @@ fun MainScreen() {
     }
 
     val target = if (mode10x) Pipeline.MODE_10X else Pipeline.MODE_TELE3X_TO_10X
+
+    if (showCamera) {
+        CameraScreen(
+            lenses = lenses,
+            onCaptured = { bmp ->
+                src = bmp
+                srcName = "camera ${bmp.width}x${bmp.height}"
+                logs.add("captured ${bmp.width}x${bmp.height} from selected lens")
+                showCamera = false
+            },
+            onClose = { showCamera = false }
+        )
+        return
+    }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("10x Upscaler — NPU + GPU", style = MaterialTheme.typography.headlineSmall)
@@ -122,6 +138,9 @@ fun MainScreen() {
                     )
                 )
             }) { Text("Pick photo(s)") }
+            Button(onClick = { showCamera = true }) {
+                Text("Camera" + if (lenses.isNotEmpty()) " (${lenses.joinToString("/") { it.label }})" else "")
+            }
         }
         Text("Input: $srcName", style = MaterialTheme.typography.bodySmall)
         Text(
